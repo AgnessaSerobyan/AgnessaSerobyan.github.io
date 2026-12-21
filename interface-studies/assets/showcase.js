@@ -1,5 +1,7 @@
 import { canvasFit, adaptEmbeddedStudy } from "./showcase-embed.js";
 import { SHOWCASE_SETTINGS, showcaseStudies, createShowcasePlayer } from "./showcase-model.js";
+const studyUrl = (study) => `/interface-studies/studies/${study.slug}/index.html`;
+
 export function mountShowcase(section) {
   if (!section || section.dataset.showcaseMounted === "true") return () => {};
   section.dataset.showcaseMounted = "true";
@@ -15,7 +17,7 @@ export function mountShowcase(section) {
     stage = $("showcase-stage");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)"),
     touchDevice = window.matchMedia("(hover: none)");
-  const hoverArea = stage;
+  const hoverAreas = [stage, $("showcase-full")?.parentElement].filter(Boolean);
   const entries = showcaseStudies.map((study, index) => ({
     study,
     index,
@@ -111,6 +113,8 @@ export function mountShowcase(section) {
     }
     const study = showcaseStudies[index];
     $("showcase-name").textContent = study.name;
+    const fullDemo = $("showcase-full");
+    if (fullDemo) fullDemo.href = studyUrl(study);
     $("showcase-counter").textContent =
       `${String(index + 1).padStart(2, "0")} / ${String(entries.length).padStart(2, "0")}`;
     $("showcase-loading").hidden = true;
@@ -171,7 +175,7 @@ export function mountShowcase(section) {
     stage.setAttribute("aria-busy", "false");
     if (!player.snapshot().hasFrame) {
       $("showcase-loading").innerHTML =
-        `<strong>The preview couldn’t load.</strong><p>You can open the study directly or try again.</p><button type="button" id="showcase-retry" class="showcase-retry">Retry preview</button><a href="/interface-studies/studies/${s.slug}/index.html" target="_blank" rel="noopener">Open ${s.name} full demo ↗</a>`;
+        `<strong>The preview couldn’t load.</strong><p>You can open the study directly or try again.</p><button type="button" id="showcase-retry" class="showcase-retry">Retry preview</button><a href="${studyUrl(s)}" target="_blank" rel="noopener">Open ${s.name} full demo ↗</a>`;
       $("showcase-loading").hidden = false;
       listen($("showcase-retry"), "click", () => player.select(index));
     } else {
@@ -412,7 +416,7 @@ export function mountShowcase(section) {
         { once: true },
       );
       listen(frame, "error", () => finish(Error("Preview unavailable")), { once: true });
-      frame.src = `/interface-studies/studies/${entry.study.slug}/index.html?preview=1&showcase=1`;
+      frame.src = `${studyUrl(entry.study)}?preview=1&showcase=1`;
       layer.append(frame);
       stage.append(layer);
       fit();
@@ -469,15 +473,17 @@ export function mountShowcase(section) {
     visibility = new IntersectionObserver(checkVisibility, { threshold: [0, 0.15] });
     visibility.observe(stage);
   }
-  listen(hoverArea, "pointerenter", (e) => {
-    if (e.pointerType === "touch") return;
-    player.setBlock("hover", true);
-  });
-  listen(hoverArea, "pointerleave", (e) => {
-    if (e.pointerType === "touch") return;
-    player.setBlock("hover", false);
-    laterFocus();
-  });
+  for (const area of hoverAreas) {
+    listen(area, "pointerenter", (e) => {
+      if (e.pointerType === "touch") return;
+      player.setBlock("hover", true);
+    });
+    listen(area, "pointerleave", (e) => {
+      if (e.pointerType === "touch") return;
+      player.setBlock("hover", false);
+      laterFocus();
+    });
+  }
   listen(
     root,
     "pointerdown",
